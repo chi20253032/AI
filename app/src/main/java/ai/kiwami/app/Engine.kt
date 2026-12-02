@@ -20,6 +20,8 @@ class Engine {
         val q = resolve(raw)
         Logic.answer(q)?.let { return it }
         Symbolic.answer(q)?.let { return it }
+        if (Regex("^[\\x00-\\x7F]+$").matches(q) && q.contains("?") && Regex("\\d").containsMatchIn(q))
+            WordMath.solve(q)?.let { return "答え（推定）: **${Symbolic.fmt(it)}**\n（規則ベースの文章題ソルバー。GSM8K正答率は約3%なので参考程度に）" }
         val ans = runCatching { Research.answer(q) }
             .getOrElse { return "調べられませんでした（通信エラー: ${it.message}）。インターネット接続を確認してください。" }
         Regex("「(.+?)」").find(ans)?.let { topic = it.groupValues[1] }

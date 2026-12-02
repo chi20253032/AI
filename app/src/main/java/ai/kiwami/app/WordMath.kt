@@ -21,18 +21,33 @@ object WordMath {
 
     fun numbers(s: String): List<Num> {
         val out = mutableListOf<Num>()
+        val taken = mutableListOf<IntRange>()
+        // 分数: 1/4, 5/8, two-fifths, seven-tenths, a third, a quarter
+        Regex("(\\d+)\\s*/\\s*(\\d+)").findAll(s).forEach {
+            out += Num(it.groupValues[1].toDouble() / it.groupValues[2].toDouble(), it.range.first, ctx(s, it.range)); taken += it.range
+        }
+        val den = mapOf("half" to 2.0, "halves" to 2.0, "third" to 3.0, "thirds" to 3.0, "quarter" to 4.0, "quarters" to 4.0, "fourth" to 4.0, "fourths" to 4.0,
+            "fifth" to 5.0, "fifths" to 5.0, "sixth" to 6.0, "sixths" to 6.0, "eighth" to 8.0, "eighths" to 8.0, "tenth" to 10.0, "tenths" to 10.0)
+        Regex("\\b(a|one|two|three|four|five|six|seven|nine)[- ](third|thirds|quarter|quarters|fourth|fourths|fifth|fifths|sixth|sixths|eighth|eighths|tenth|tenths)\\b", RegexOption.IGNORE_CASE).findAll(s).forEach {
+            val n = if (it.groupValues[1].lowercase() == "a") 1.0 else words[it.groupValues[1].lowercase()]!!
+            out += Num(n / den[it.groupValues[2].lowercase()]!!, it.range.first, ctx(s, it.range)); taken += it.range
+        }
         Regex("\\$?(\\d[\\d,]*\\.?\\d*)\\s*(%|percent)?").findAll(s).forEach {
+            if (taken.any { r -> it.range.first in r }) return@forEach
             var v = it.groupValues[1].replace(",", "").trimEnd('.').toDoubleOrNull() ?: return@forEach
             if (it.groupValues[2].isNotEmpty()) v /= 100
             out += Num(v, it.range.first, s.substring(maxOf(0, it.range.first - 30), minOf(s.length, it.range.last + 30)).lowercase())
         }
         Regex("\\b(a dozen|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|hundred|dozen)\\b", RegexOption.IGNORE_CASE)
             .findAll(s).forEach { m ->
+                if (taken.any { r -> m.range.first in r }) return@forEach
                 if (m.value.lowercase() == "one" && Regex("one (of|day|more|another)").containsMatchIn(s.lowercase().substring(m.range.first))) return@forEach
                 out += Num(words[m.value.lowercase()]!!, m.range.first, s.substring(maxOf(0, m.range.first - 30), minOf(s.length, m.range.last + 30)).lowercase())
             }
         return out.sortedBy { it.pos }
     }
+
+    private fun ctx(s: String, r: IntRange) = s.substring(maxOf(0, r.first - 30), minOf(s.length, r.last + 30)).lowercase()
 
     fun solve(problem: String): Double? {
         val sents = problem.replace("$", " $").split(Regex("(?<=[.?!])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }

@@ -30,9 +30,20 @@ class SymbolicTest {
 
     @Test fun research() {
         assertTrue(Research.keywords("光合成とは何ですか？") == "光合成")
-        val txt = "光合成は、光エネルギーを化学エネルギーに変換する生化学反応である。\n== 歴史 ==\n1779年にインゲンホウスが発見した。植物は二酸化炭素を吸収する。猫は動物である。"
-        val r = Research.compose("光合成はいつ発見された？", "光合成 発見", "光合成", txt, 2)
+        val txt = "光合成は、光エネルギーを化学エネルギーに変換する生化学反応である。\n== 歴史 ==\n1779年にインゲンホウスが植物の光合成を発見した。光合成は葉緑体で行われている。植物は二酸化炭素を吸収する。1771年にプリーストリーが植物が空気を浄化することを示した。"
+        val sel = Research.select("光合成の歴史は？", "光合成 歴史", "光合成", txt)
+        val r = Writer.write("光合成の歴史は？", "光合成", sel, listOf("葉緑体" to "葉緑体（ようりょくたい）は、植物細胞に含まれる細胞小器官である。"))
         println(r)
-        assertTrue(r.contains("1779年"))
+        assertTrue(r.contains("1771年") && r.indexOf("1771年") < r.indexOf("1779年"))
+        assertTrue(r.contains("生化学反応です"))
+        val r2 = Writer.write("光合成とは", "光合成", sel); println(r2)
+        assertTrue(r2.contains("まとめると"))
+    }
+
+    @Test fun polite() {
+        for ((a, b) in listOf("反応である。" to "反応です。", "発見した。" to "発見しました。", "行われている。" to "行われています。",
+                "吸収する。" to "吸収します。", "示された。" to "示されました。", "水を飲む。" to "水を飲みます。")) {
+            val r = Writer.polite(a); println("$a → $r"); assertTrue("$a → $r", r == b)
+        }
     }
 }

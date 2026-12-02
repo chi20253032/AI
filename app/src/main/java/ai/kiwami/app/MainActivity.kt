@@ -63,7 +63,7 @@ fun App(engine: Engine) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("極AI", fontWeight = FontWeight.Black) },
-                subtitle = { Text("学習ゼロ・記号推論＋検索・無料・無制限") },
+                subtitle = { Text("学習ゼロ・記号推論＋検索＋文章生成・無料") },
                 actions = {
                     IconButton(onClick = { msgs.clear() }) { Icon(Icons.Rounded.DeleteSweep, "履歴を消去") }
                 }
@@ -109,7 +109,7 @@ fun App(engine: Engine) {
         ) {
             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
             Text("学習しないAI", style = MaterialTheme.typography.headlineMediumEmphasized)
-            Text("計算・方程式・単位換算・日付は記号エンジンが厳密に解きます。それ以外はWikipediaで調べて回答を組み立てます。\n\n例:\n・(3+4)*12^2\n・x^2-5x+6=0\n・100マイルは何km\n・今日から100日後\n・光合成とは")
+            Text("計算・方程式・単位換算・日付は記号エンジンが厳密に解きます。それ以外はWikipediaで調べ、集めた事実から文章を新しく組み立てます。\n\n例:\n・(3+4)*12^2\n・x^2-5x+6=0\n・100マイルは何km\n・今日から100日後\n・光合成とは")
         }
         run {
             LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length) {

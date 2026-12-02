@@ -40,21 +40,30 @@ object Research {
         val hits = JSONObject(get("$API?action=query&list=search&format=json&srlimit=3&srsearch=$enc"))
             .getJSONObject("query").getJSONArray("search")
         if (hits.length() == 0) return@withContext "「$kw」について調べましたが、情報が見つかりませんでした。"
-        val title = hits.getJSONObject(0).getString("title")
-        val pages = JSONObject(get("$API?action=query&prop=extracts&explaintext=1&format=json&redirects=1&titles=" + URLEncoder.encode(title, "UTF-8")))
-            .getJSONObject("query").getJSONObject("pages")
-        val text = pages.getJSONObject(pages.keys().next()).optString("extract")
-        val body = compose(question, kw, title, text)
-        val more = (1 until hits.length()).joinToString("、") { "「${hits.getJSONObject(it).getString("title")}」" }
+        val titles = (0 until hits.length()).map { hits.getJSONObject(it).getString("title") }
+        val title = titles[0]
+        val text = extract(title, intro = false)
+        val extra = titles.drop(1).mapNotNull { t ->
+            runCatching { extract(t, intro = true) }.getOrNull()
+                ?.split(Regex("(?<=。)"))?.firstOrNull { it.length > 10 }?.let { t to it.trim() }
+        }
+        val body = Writer.write(question, title, select(question, kw, title, text), extra)
         body + "\n\n出典: Wikipedia「$title」 https://ja.wikipedia.org/wiki/" + URLEncoder.encode(title.replace(' ', '_'), "UTF-8") +
-            (if (more.isNotEmpty()) "\n関連: $more" else "")
+            extra.joinToString("") { "\n　　　Wikipedia「${it.first}」" }
+    }
+
+    private fun extract(title: String, intro: Boolean): String {
+        val pages = JSONObject(get("$API?action=query&prop=extracts&explaintext=1&format=json&redirects=1" +
+            (if (intro) "&exintro=1" else "") + "&titles=" + URLEncoder.encode(title, "UTF-8")))
+            .getJSONObject("query").getJSONObject("pages")
+        return pages.getJSONObject(pages.keys().next()).optString("extract")
     }
 
     /** 抽出型要約: 文ごとに関連度スコアを付け、上位の文を元の順序で並べて回答にする */
-    fun compose(question: String, kw: String, title: String, text: String, maxSent: Int = 4): String {
+    fun select(question: String, kw: String, title: String, text: String, maxSent: Int = 8): List<String> {
         val sents = text.split("\n").filter { !it.startsWith("==") }.joinToString("")
             .split(Regex("(?<=。)")).map { it.trim() }.filter { it.length in 8..300 }
-        if (sents.isEmpty()) return "「$title」の本文が取得できませんでした。"
+        if (sents.isEmpty()) return emptyList()
         val grams = bigrams(kw)
         val wantTime = Regex("いつ|何年|年代").containsMatchIn(question)
         val wantPlace = Regex("どこ|場所|位置").containsMatchIn(question)
@@ -70,7 +79,7 @@ object Research {
             Triple(i, s, score)
         }
         val picked = scored.sortedByDescending { it.third }.take(maxSent).sortedBy { it.first }
-        return "「$title」について調べた結果です。\n\n" + picked.joinToString("") { it.second }
+        return picked.map { it.second }
     }
 
     private fun bigrams(s: String): Set<String> {

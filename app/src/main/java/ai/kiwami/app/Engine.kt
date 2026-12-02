@@ -159,9 +159,9 @@ class Engine(vocabJson: String, weightBytes: ByteArray) {
             if (!isActive) break
             val next = sample(logits, temp, topK)
             val ch = chars[next]
-            if (ch == "\n" && outSb.length > 20) break
-            outSb.append(ch); ctxIds += next
-            onPartial(outSb.toString())
+            ctxIds += next
+            if (ch == "\n") { if (outSb.endsWith("。") && outSb.length > 40) break }
+            else { outSb.append(ch); onPartial(outSb.toString()) }
             if (pos >= CTX) { // コンテキストが一杯になったら後半で詰め直す
                 pos = 0; for (t in ctxIds.takeLast(CTX / 2)) logits = step(t)
             } else logits = step(next)

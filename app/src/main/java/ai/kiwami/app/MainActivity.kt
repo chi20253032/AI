@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.withStyle
 import kotlinx.coroutines.launch
 
 data class Msg(val user: Boolean, val text: String)
@@ -31,7 +32,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val engine = Engine(applicationContext)
+        val engine = Engine()
         setContent { KiwamiTheme { App(engine) } }
     }
 }
@@ -62,7 +63,7 @@ fun App(engine: Engine) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("極AI", fontWeight = FontWeight.Black) },
-                subtitle = { Text("完全自作モデル・オフライン・無料・無制限") },
+                subtitle = { Text("学習ゼロ・記号推論＋検索・無料・無制限") },
                 actions = {
                     IconButton(onClick = { msgs.clear() }) { Icon(Icons.Rounded.DeleteSweep, "履歴を消去") }
                 }
@@ -87,13 +88,12 @@ fun App(engine: Engine) {
                         onClick = {
                             val q = input.trim(); input = ""
                             msgs += Msg(true, q)
-                            val prompt = q
                             msgs += Msg(false, "")
                             val idx = msgs.lastIndex
                             busy = true
                             scope.launch {
                                 runCatching {
-                                    engine.generate(prompt) { msgs[idx] = Msg(false, q + it) }
+                                    msgs[idx] = Msg(false, engine.answer(q))
                                 }.onFailure { msgs[idx] = Msg(false, "エラー: ${it.message}") }
                                 busy = false
                             }
@@ -108,8 +108,8 @@ fun App(engine: Engine) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("ゼロから学習した自作AI", style = MaterialTheme.typography.headlineMediumEmphasized)
-            Text("文章の書き出しを入力すると、続きを書きます。例:「吾輩は」「今日は朝から」")
+            Text("学習しないAI", style = MaterialTheme.typography.headlineMediumEmphasized)
+            Text("計算・方程式・単位換算・日付は記号エンジンが厳密に解きます。それ以外はWikipediaで調べて回答を組み立てます。\n\n例:\n・(3+4)*12^2\n・x^2-5x+6=0\n・100マイルは何km\n・今日から100日後\n・光合成とは")
         }
         run {
             LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length) {
@@ -130,11 +130,17 @@ fun App(engine: Engine) {
                             modifier = Modifier.widthIn(max = 320.dp).animateContentSize()
                         ) {
                             if (m.text.isEmpty()) LoadingIndicator(Modifier.padding(8.dp).size(36.dp))
-                            else Text(m.text, Modifier.padding(14.dp))
+                            else androidx.compose.foundation.text.selection.SelectionContainer { Text(bold(m.text), Modifier.padding(14.dp)) }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+fun bold(t: String) = androidx.compose.ui.text.buildAnnotatedString {
+    t.split("**").forEachIndexed { i, part ->
+        if (i % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(part) } else append(part)
     }
 }

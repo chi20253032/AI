@@ -47,3 +47,27 @@ class SymbolicTest {
         }
     }
 }
+
+class LogicTest {
+    @Test fun syllogism() {
+        val r1 = Logic.answer("ソクラテスは人間である。人間ならば死ぬ。ソクラテスは死ぬ？")!!; println(r1); assertTrue(r1.contains("はい"))
+        val r2 = Logic.answer("すべての鳥は動物である。すべての動物は生物である。ペンギンは鳥。ペンギンは生物？")!!; println(r2); assertTrue(r2.contains("はい"))
+        val r3 = Logic.answer("すべての魚は哺乳類ではない。サケは魚。サケは哺乳類？")!!; println(r3); assertTrue(r3.contains("いいえ"))
+        val r4 = Logic.answer("猫は動物。動物ならば呼吸する。猫は植物？")!!; println(r4); assertTrue(r4.contains("決められません"))
+        assertTrue(Logic.answer("光合成とは") == null)
+    }
+
+    @Test fun context() {
+        val e = Engine()
+        val f = Engine::class.java.getDeclaredField("topic"); f.isAccessible = true; f.set(e, "光合成")
+        println(e.resolve("それはいつ発見された？")); assertTrue(e.resolve("それはいつ発見された？") == "光合成はいつ発見された？")
+    }
+
+    @Test fun compare() {
+        val r = Writer.compare("ウイルス", listOf("ウイルスは、他の生物の細胞を利用して増殖する微小な構造体である。", "ウイルスは感染症の原因となる。"),
+            "細菌", listOf("細菌は、単細胞の微生物である。", "細菌の一部は感染症の原因となる。"))
+        println(r); assertTrue(r.contains("一方") && r.contains("感染症"))
+    }
+
+    @Test fun guard() { val r = Writer.polite("それは良くない。"); println(r); assertTrue(!r.contains("ないです")) }
+}

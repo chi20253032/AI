@@ -53,7 +53,11 @@ object Writer {
     private val godan = mapOf('う' to "います", 'く' to "きます", 'ぐ' to "ぎます", 'す' to "します", 'つ' to "ちます",
         'ぬ' to "にます", 'ぶ' to "びます", 'む' to "みます", 'る' to "ります")
 
-    fun polite(s: String): String {
+    /** 文法ガード: 規則変換が不自然な形を生んだら原文に戻す */
+    private val bad = Regex("ないです。|てい、|ますです|ですです|ましたです|でです|。です。|[、を]です。$")
+    fun polite(s: String): String = politeRaw(s).let { if (bad.containsMatchIn(it)) s else it }
+
+    private fun politeRaw(s: String): String {
         if (Regex("(です|ます|でした|ました|ません)。$").containsMatchIn(s)) return s
         for ((a, b) in politeRules) if (s.endsWith(a)) {
             // 「った。」は 買った/行った 等の五段過去: 「〜いました」は不自然なので「〜ったそうです」に逃がす
@@ -145,5 +149,20 @@ object Writer {
         val np = Regex("([^、。のをにがはで]{2,15})$").find(body)?.value ?: return null
         val mod = Regex("([^、。]{2,20}?(する|な|の|た))(?=$np$)").find(body)?.value ?: ""
         return (mod + np).takeIf { it.length in 3..40 }?.let { "「$it」" }
+    }
+
+    /** 比較文の生成 */
+    fun compare(ta: String, sa: List<String>, tb: String, sb: List<String>): String {
+        val fa = extract(ta, sa); val fb = extract(tb, sb)
+        val da = (fa.firstOrNull { it.kind == Kind.DEF } ?: fa.firstOrNull())?.let { polite(dropSubject(it.text, ta)) } ?: "情報が見つかりませんでした。"
+        val db = (fb.firstOrNull { it.kind == Kind.DEF } ?: fb.firstOrNull())?.let { polite(dropSubject(it.text, tb)) } ?: "情報が見つかりませんでした。"
+        val na = shortDef(fa.firstOrNull()?.text ?: "", ta); val nb = shortDef(fb.firstOrNull()?.text ?: "", tb)
+        val sb2 = StringBuilder("「$ta」と「$tb」を比べました。\n\n${ta}は$da\n\n一方、${tb}は$db")
+        val ga = Regex("[\\p{IsHan}ァ-ヶー]{2,}").findAll(sa.joinToString()).map { it.value }.toSet()
+        val gb = Regex("[\\p{IsHan}ァ-ヶー]{2,}").findAll(sb.joinToString()).map { it.value }.toSet()
+        val common = (ga intersect gb) - setOf(ta, tb)
+        if (common.isNotEmpty()) sb2.append("\n\n共通点としては、どちらも「${common.take(3).joinToString("」「")}」に関係しています。")
+        if (na != null && nb != null) sb2.append("\n\nつまり、${ta}は$na、${tb}は$nb という違いがあります。")
+        return sb2.toString()
     }
 }
